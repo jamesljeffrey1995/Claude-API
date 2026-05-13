@@ -145,15 +145,24 @@ class RiskManager:
                 f"confidence {signal.confidence} < min {s.min_ai_confidence}"
             )
 
-        # ── Only check sizing for entry signals ──────────────
-        if signal.action in (Action.HOLD, Action.EXIT, Action.REDUCE):
+        # ── Exit/reduce signals always approved (never block position closing) ──
+        if signal.action == Action.HOLD:
             return RiskCheckResult(
-                approved=conf_ok,
+                approved=False,
                 signal_id=signal.id,
                 original_qty=0,
                 adjusted_qty=0,
                 reasons=reasons,
                 checks_passed=checks,
+            )
+        if signal.action in (Action.EXIT, Action.REDUCE):
+            return RiskCheckResult(
+                approved=True,
+                signal_id=signal.id,
+                original_qty=0,
+                adjusted_qty=0,
+                reasons=[],
+                checks_passed={**checks, "exit_bypass": True},
             )
 
         # ── Daily drawdown ───────────────────────────────────

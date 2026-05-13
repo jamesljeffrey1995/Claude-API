@@ -114,8 +114,10 @@ cmd_kill_switch() {
     warn "ACTIVATING KILL SWITCH — closing all positions and tripping circuit breaker"
     read -p "Are you sure? (yes/no): " confirm
     if [ "$confirm" = "yes" ]; then
+        ADMIN_KEY="${ADMIN_API_KEY:-$(grep -E '^ADMIN_API_KEY=' .env 2>/dev/null | cut -d= -f2-)}"
         curl -sf -X POST http://localhost:8000/api/kill-switch \
             -H "Content-Type: application/json" \
+            ${ADMIN_KEY:+-H "X-Admin-Key: $ADMIN_KEY"} \
             -d '{"confirm":true}' | python3 -m json.tool
         info "Kill switch activated."
     else
@@ -125,8 +127,10 @@ cmd_kill_switch() {
 
 cmd_reset_circuit() {
     info "Resetting circuit breaker..."
+    ADMIN_KEY="${ADMIN_API_KEY:-$(grep -E '^ADMIN_API_KEY=' .env 2>/dev/null | cut -d= -f2-)}"
     curl -sf -X POST http://localhost:8000/api/circuit-breaker/reset \
         -H "Content-Type: application/json" \
+        ${ADMIN_KEY:+-H "X-Admin-Key: $ADMIN_KEY"} \
         -d '{"confirm":true}' | python3 -m json.tool
     info "Circuit breaker reset."
 }

@@ -264,8 +264,8 @@ class AlpacaWebSocketHandler:
             self._running = True
             logger.info("websocket.connected", provider="alpaca", symbols=symbols)
 
-            # This blocks — run in background task
-            await self._ws._run_forever()
+            # run() is the public blocking entry point for the stream
+            await self._ws.run()
 
         except Exception:
             logger.exception("websocket.connection_failed")

@@ -142,6 +142,18 @@ class IndicatorEngine:
         ])
         return compute_all(df, symbol)
 
+    def _sma(self, prices: list[float], period: int) -> float | None:
+        val = sma(pd.Series(prices), period).iloc[-1]
+        return float(val) if not pd.isna(val) else None
+
+    def _ema(self, prices: list[float], period: int) -> float | None:
+        val = ema(pd.Series(prices), period).iloc[-1]
+        return float(val) if not pd.isna(val) else None
+
+    def _rsi(self, prices: list[float], period: int) -> float | None:
+        val = rsi(pd.Series(prices), period).iloc[-1]
+        return float(val) if not pd.isna(val) else None
+
 
 def compute_all(df: pd.DataFrame, symbol: str) -> IndicatorSet:
     """

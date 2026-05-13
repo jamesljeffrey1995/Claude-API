@@ -102,9 +102,9 @@ class MarketSnapshot(BaseModel):
     """Aggregated view of a single symbol at a point in time."""
     symbol: str
     timestamp: datetime
-    bars: dict[Timeframe, list[Bar]] = {}
+    bars: dict[Timeframe, list[Bar]] = Field(default_factory=dict)
     latest_quote: Quote | None = None
-    indicators: dict[str, Any] = {}
+    indicators: dict[str, Any] = Field(default_factory=dict)
     regime: MarketRegime = MarketRegime.UNKNOWN
     relative_volume: float | None = None
 

@@ -232,7 +232,8 @@ function EventLog({ events }) {
 
 /* ─── EQUITY CURVE (mock when no data) ─── */
 function EquityCurve({ perf }) {
-  const data = perf?.length
+  // perf may be an array (time series) or a dict (aggregate stats) — handle both
+  const data = Array.isArray(perf) && perf.length
     ? perf.map(p => ({ date: p.date, equity: p.equity ?? p.ending_equity }))
     : Array.from({ length: 30 }, (_, i) => ({ date: `D${i + 1}`, equity: 100000 + Math.sin(i / 3) * 2000 + i * 100 }));
   return (
@@ -262,9 +263,12 @@ function KillSwitch() {
 
   const fire = async () => {
     try {
+      const adminKey = localStorage.getItem("adminKey") || "";
+      const headers = { "Content-Type": "application/json" };
+      if (adminKey) headers["X-Admin-Key"] = adminKey;
       const r = await fetch(`${API}/api/kill-switch`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ confirm: true }),
       });
       const d = await r.json();

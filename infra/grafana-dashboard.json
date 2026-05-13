@@ -56,7 +56,7 @@
       "gridPos": { "h": 4, "w": 4, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "ai_trader_trades_total",
+          "expr": "sum(ai_trader_trades_total)",
           "legendFormat": "Total Trades",
           "refId": "A"
         }
@@ -154,8 +154,8 @@
       "gridPos": { "h": 8, "w": 6, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "ai_trader_trades_total",
-          "legendFormat": "{{outcome}}",
+          "expr": "sum by (action) (ai_trader_trades_total)",
+          "legendFormat": "{{action}}",
           "refId": "A"
         }
       ]

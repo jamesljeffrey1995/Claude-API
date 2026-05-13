@@ -113,7 +113,7 @@ class ExecutionEngine:
 
         result = await self._submit_with_retry(order)
 
-        if result and result.status not in (OrderStatus.FAILED, OrderStatus.REJECTED):
+        if result and result.status == OrderStatus.FILLED:
             await self._log_trade(signal, result)
             await event_bus.publish(event_bus.ORDER_UPDATE, {
                 "signal_id": str(signal.id),

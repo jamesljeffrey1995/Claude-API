@@ -250,7 +250,7 @@ class ORBStrategy:
         if rel_vol is None or rel_vol < self.min_relative_volume:
             return None
 
-        atr = indicators.atr
+        atr = indicators.atr_14
         if atr is None or atr <= 0:
             return None
 

@@ -175,6 +175,7 @@ class TradingOrchestrator:
             return
 
         # 5. Multi-agent debate
+        quote = snapshot.latest_quote
         debate_context = {
             "indicators": vars(indicators),
             "regime": indicators.regime if hasattr(indicators, "regime") else None,
@@ -184,6 +185,8 @@ class TradingOrchestrator:
             "is_market_open": True,  # TODO: check market hours
             "api_healthy": True,
             "circuit_breaker_tripped": self._risk_manager.circuit_breaker.is_tripped,
+            "consecutive_losses": self._risk_manager.circuit_breaker.consecutive_losses,
+            "spread_pct": quote.spread_pct if quote else None,
         }
 
         debate_result = await self._agent_orchestrator.debate(signal, debate_context)

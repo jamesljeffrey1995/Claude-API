@@ -242,9 +242,12 @@ class AlpacaBroker(BaseBroker):
             Timeframe.M5: AlpacaTF(5, "Min"),
             Timeframe.M15: AlpacaTF(15, "Min"),
             Timeframe.H1: AlpacaTF.Hour,
+            Timeframe.H4: AlpacaTF(4, "Hour"),
             Timeframe.D1: AlpacaTF.Day,
         }
-        alpaca_tf = tf_map.get(timeframe, AlpacaTF(5, "Min"))
+        if timeframe not in tf_map:
+            raise ValueError(f"Unsupported timeframe: {timeframe}")
+        alpaca_tf = tf_map[timeframe]
 
         req = StockBarsRequest(
             symbol_or_symbols=symbol,

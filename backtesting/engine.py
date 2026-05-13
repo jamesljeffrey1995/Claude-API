@@ -225,8 +225,11 @@ class BacktestEngine:
                 return
             if len(self._positions) >= self._config.max_positions:
                 return
+            # Only support long entries in the backtest to keep accounting simple
+            if signal.action == Action.SELL:
+                return
 
-            side = Side.BUY if signal.action == Action.BUY else Side.SELL
+            side = Side.BUY
             price = SlippageModel.apply(bar.close, side, self._config.slippage_bps)
 
             # Position sizing

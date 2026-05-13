@@ -96,9 +96,9 @@ class TestIndicatorEngine:
         engine = IndicatorEngine()
         bars = make_bars([100 + i * 0.5 for i in range(50)])
         result = engine.compute_all(bars)
-        assert result.rsi is not None
+        assert result.rsi_14 is not None
         assert result.sma_20 is not None
-        assert result.atr is not None
+        assert result.atr_14 is not None
         assert result.vwap is not None
 
     def test_compute_all_insufficient_data(self):
@@ -119,31 +119,33 @@ class TestCircuitBreaker:
         assert not cb.is_tripped
 
     def test_trips_on_consecutive_losses(self):
-        cb = CircuitBreaker(max_consecutive_losses=3)
-        cb.record_loss()
-        cb.record_loss()
-        cb.record_loss()
+        cb = CircuitBreaker()
+        max_losses = cb._settings.max_consecutive_losses
+        for _ in range(max_losses):
+            cb.record_trade_result(-1.0)
         assert cb.is_tripped
 
     def test_win_resets_loss_streak(self):
-        cb = CircuitBreaker(max_consecutive_losses=3)
-        cb.record_loss()
-        cb.record_loss()
-        cb.record_win()
-        cb.record_loss()
+        cb = CircuitBreaker()
+        max_losses = cb._settings.max_consecutive_losses
+        # Record (max-1) losses, then a win, then one more loss — should not trip
+        for _ in range(max_losses - 1):
+            cb.record_trade_result(-1.0)
+        cb.record_trade_result(1.0)  # win resets streak
+        cb.record_trade_result(-1.0)
         assert not cb.is_tripped
 
     def test_manual_reset(self):
-        cb = CircuitBreaker(max_consecutive_losses=2)
-        cb.record_loss()
-        cb.record_loss()
+        cb = CircuitBreaker()
+        cb._trip("test reason")
         assert cb.is_tripped
         cb.manual_reset()
         assert not cb.is_tripped
 
     def test_trips_on_daily_drawdown(self):
-        cb = CircuitBreaker(max_daily_drawdown_pct=3.0)
-        cb.record_daily_pnl(-3500, 100_000)  # -3.5%
+        cb = CircuitBreaker()
+        cb.update_equity(100_000)
+        cb.record_trade_result(-3500)  # -3.5% which exceeds 2% default
         assert cb.is_tripped
 
 
@@ -174,7 +176,7 @@ class TestRiskManager:
 
     def test_rejects_when_circuit_tripped(self):
         rm = RiskManager()
-        rm.circuit_breaker.trip("test")
+        rm.circuit_breaker._trip("test")
         signal = make_signal(confidence=90)
         result = rm.check(
             signal=signal,

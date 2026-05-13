@@ -83,7 +83,7 @@ class MarketAnalystAgent(BaseAgent):
         issues: list[str] = []
 
         # Check trend alignment
-        rsi = indicators.get("rsi")
+        rsi = indicators.get("rsi_14")
         if rsi is not None:
             if signal.action.value == "BUY" and rsi > 75:
                 issues.append(f"RSI overbought at {rsi:.0f} — buying into resistance")

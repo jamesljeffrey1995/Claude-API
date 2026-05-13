@@ -346,7 +346,11 @@ async def event_stream(ws: WebSocket):
 
     def make_handler(channel: str):
         async def handler(data: dict) -> None:
-            queue.append({"channel": channel, "data": data})
+            queue.append({
+                "channel": channel,
+                "data": data,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
         return handler
 
     for ch in channels:

@@ -54,13 +54,14 @@ class EventBus:
         logger.info("event_bus.connected", url=settings.redis_url)
 
     async def start_listening(self) -> None:
+        """Start the Redis listener unconditionally; channels are subscribed dynamically."""
         if self._pubsub is None:
             raise RuntimeError("EventBus not connected")
-        channels = list(self._handlers.keys())
-        if channels:
-            await self._pubsub.subscribe(*channels)
-            self._listen_task = asyncio.create_task(self._listener_loop())
-            logger.info("event_bus.listening", channels=channels)
+        # Subscribe to any channels already registered
+        if self._handlers:
+            await self._pubsub.subscribe(*self._handlers.keys())
+        self._listen_task = asyncio.create_task(self._listener_loop())
+        logger.info("event_bus.listening_started")
 
     async def _listener_loop(self) -> None:
         assert self._pubsub is not None
@@ -86,7 +87,11 @@ class EventBus:
             logger.info("event_bus.listener_stopped")
 
     def subscribe(self, channel: str, handler: Handler) -> None:
+        is_new_channel = channel not in self._handlers
         self._handlers[channel].append(handler)
+        # If the listener is already running, subscribe the new channel to Redis now
+        if is_new_channel and self._pubsub is not None and self._listen_task is not None and not self._listen_task.done():
+            asyncio.ensure_future(self._pubsub.subscribe(channel))
 
     async def publish(self, channel: str, data: dict[str, Any]) -> None:
         if self._redis is None:
