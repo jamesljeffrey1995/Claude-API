@@ -114,7 +114,9 @@ cmd_kill_switch() {
     warn "ACTIVATING KILL SWITCH — closing all positions and tripping circuit breaker"
     read -p "Are you sure? (yes/no): " confirm
     if [ "$confirm" = "yes" ]; then
-        curl -sf -X POST http://localhost:8000/api/kill-switch | python3 -m json.tool
+        curl -sf -X POST http://localhost:8000/api/kill-switch \
+            -H "Content-Type: application/json" \
+            -d '{"confirm":true}' | python3 -m json.tool
         info "Kill switch activated."
     else
         info "Cancelled."
@@ -123,7 +125,9 @@ cmd_kill_switch() {
 
 cmd_reset_circuit() {
     info "Resetting circuit breaker..."
-    curl -sf -X POST http://localhost:8000/api/circuit-breaker/reset | python3 -m json.tool
+    curl -sf -X POST http://localhost:8000/api/circuit-breaker/reset \
+        -H "Content-Type: application/json" \
+        -d '{"confirm":true}' | python3 -m json.tool
     info "Circuit breaker reset."
 }
 

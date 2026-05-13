@@ -35,6 +35,7 @@ class EventBus:
     SYSTEM_ALERT = "events:system_alert"
     AGENT_MESSAGE = "events:agent_message"
     CIRCUIT_BREAKER = "events:circuit_breaker"
+    SYSTEM_HEALTH = "events:system_health"
 
     def __init__(self) -> None:
         self._redis: aioredis.Redis | None = None

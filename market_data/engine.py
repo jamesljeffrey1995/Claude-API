@@ -148,7 +148,7 @@ class MarketDataEngine:
             try:
                 bars = await self._broker.get_bars(
                     symbol=symbol,
-                    timeframe="1Min",
+                    timeframe=Timeframe.M1,
                     limit=200,
                 )
                 for bar in bars:
@@ -167,13 +167,13 @@ class MarketDataEngine:
 
         completed = self._aggregator.ingest_trade(symbol, price, volume, ts)
 
-        # Update latest quote
+        # Update latest quote (trade ticks have no spread; use price for both sides)
         self._quotes[symbol] = Quote(
             symbol=symbol,
             bid=price,
             ask=price,
-            last=price,
-            volume=volume,
+            bid_size=0.0,
+            ask_size=0.0,
             timestamp=ts,
         )
 
@@ -190,14 +190,17 @@ class MarketDataEngine:
                 "volume": bar.volume,
             })
 
-    async def on_quote(self, symbol: str, bid: float, ask: float, ts: datetime) -> None:
+    async def on_quote(
+        self, symbol: str, bid: float, ask: float, ts: datetime,
+        bid_size: float = 0.0, ask_size: float = 0.0,
+    ) -> None:
         """Called on quote updates."""
         self._quotes[symbol] = Quote(
             symbol=symbol,
             bid=bid,
             ask=ask,
-            last=(bid + ask) / 2,
-            volume=0,
+            bid_size=bid_size,
+            ask_size=ask_size,
             timestamp=ts,
         )
 
@@ -210,18 +213,15 @@ class MarketDataEngine:
         if quote is None:
             return None
 
-        bars_1m = self._aggregator.get_bars(symbol, Timeframe.M1, 200)
-        bars_5m = self._aggregator.get_bars(symbol, Timeframe.M5, 100)
-        bars_15m = self._aggregator.get_bars(symbol, Timeframe.M15, 50)
-        bars_1h = self._aggregator.get_bars(symbol, Timeframe.H1, 24)
-
         return MarketSnapshot(
             symbol=symbol,
-            quote=quote,
-            bars_1m=bars_1m,
-            bars_5m=bars_5m,
-            bars_15m=bars_15m,
-            bars_1h=bars_1h,
+            latest_quote=quote,
+            bars={
+                Timeframe.M1: self._aggregator.get_bars(symbol, Timeframe.M1, 200),
+                Timeframe.M5: self._aggregator.get_bars(symbol, Timeframe.M5, 100),
+                Timeframe.M15: self._aggregator.get_bars(symbol, Timeframe.M15, 50),
+                Timeframe.H1: self._aggregator.get_bars(symbol, Timeframe.H1, 24),
+            },
             timestamp=datetime.now(timezone.utc),
         )
 
@@ -285,6 +285,8 @@ class AlpacaWebSocketHandler:
             bid=float(quote.bid_price),
             ask=float(quote.ask_price),
             ts=quote.timestamp,
+            bid_size=float(getattr(quote, "bid_size", 0)),
+            ask_size=float(getattr(quote, "ask_size", 0)),
         )
 
     async def disconnect(self) -> None:

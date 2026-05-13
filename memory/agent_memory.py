@@ -41,6 +41,8 @@ class MemoryStore:
         "weekly_review",
     )
 
+    AGENT_NAME = "memory_store"
+
     async def store(
         self,
         memory_type: str,
@@ -52,12 +54,18 @@ class MemoryStore:
         mem_id = str(uuid4())
         try:
             async with get_db() as db:
+                # Embed symbol and tags inside content since the ORM model
+                # uses agent_name + memory_type + content (JSONB).
+                payload = dict(content)
+                if symbol:
+                    payload["_symbol"] = symbol
+                if tags:
+                    payload["_tags"] = tags
                 record = AgentMemory(
                     id=mem_id,
+                    agent_name=self.AGENT_NAME,
                     memory_type=memory_type,
-                    symbol=symbol,
-                    content=json.dumps(content),
-                    tags=json.dumps(tags or []),
+                    content=payload,
                 )
                 db.add(record)
             logger.debug("memory.stored", type=memory_type, symbol=symbol)
@@ -82,23 +90,27 @@ class MemoryStore:
 
                 if memory_type:
                     stmt = stmt.where(AgentMemory.memory_type == memory_type)
-                if symbol:
-                    stmt = stmt.where(AgentMemory.symbol == symbol)
 
                 result = await db.execute(stmt)
                 rows = result.scalars().all()
 
-                return [
-                    {
-                        "id": r.id,
+                memories = []
+                for r in rows:
+                    payload = r.content or {}
+                    row_symbol = payload.get("_symbol")
+                    row_tags = payload.get("_tags", [])
+                    if symbol and row_symbol != symbol:
+                        continue
+                    user_content = {k: v for k, v in payload.items() if not k.startswith("_")}
+                    memories.append({
+                        "id": str(r.id),
                         "type": r.memory_type,
-                        "symbol": r.symbol,
-                        "content": json.loads(r.content),
-                        "tags": json.loads(r.tags) if r.tags else [],
+                        "symbol": row_symbol,
+                        "content": user_content,
+                        "tags": row_tags,
                         "created_at": r.created_at.isoformat(),
-                    }
-                    for r in rows
-                ]
+                    })
+                return memories
         except Exception:
             logger.exception("memory.recall_failed")
             return []

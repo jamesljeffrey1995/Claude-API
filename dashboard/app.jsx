@@ -262,7 +262,11 @@ function KillSwitch() {
 
   const fire = async () => {
     try {
-      const r = await fetch(`${API}/api/kill-switch`, { method: "POST" });
+      const r = await fetch(`${API}/api/kill-switch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: true }),
+      });
       const d = await r.json();
       setResult(d.status || "Kill switch activated");
     } catch (e) {
@@ -300,11 +304,14 @@ function KillSwitch() {
 /* ═══════════════════════════ MAIN APP ═══════════════════════════ */
 export default function TradingDashboard() {
   const { data: status } = useFetch("/api/status", 3000);
-  const { data: positions } = useFetch("/api/positions", 4000);
+  const { data: positionsResp } = useFetch("/api/positions", 4000);
   const { data: account } = useFetch("/api/account", 5000);
-  const { data: trades } = useFetch("/api/trades", 5000);
-  const { data: signals } = useFetch("/api/signals", 4000);
+  const { data: tradesResp } = useFetch("/api/trades", 5000);
+  const { data: signalsResp } = useFetch("/api/signals", 4000);
   const { data: perf } = useFetch("/api/performance", 10000);
+  const positions = positionsResp?.positions ?? null;
+  const trades = tradesResp?.trades ?? null;
+  const signals = signalsResp?.signals ?? null;
   const { events, connected } = useWebSocket();
 
   const equity = account?.equity ?? account?.portfolio_value ?? 100000;

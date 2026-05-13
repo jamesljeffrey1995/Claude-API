@@ -116,6 +116,7 @@ class BacktestEngine:
         self._positions: dict[str, SimulatedPosition] = {}
         self._trades: list[dict[str, Any]] = []
         self._equity_curve: list[dict[str, Any]] = []
+        self._last_prices: dict[str, float] = {}
 
     async def run(self, historical_bars: dict[str, list[Bar]]) -> BacktestResult:
         """
@@ -139,6 +140,9 @@ class BacktestEngine:
             bar = step["bar"]
             bars_so_far = step["history"]
 
+            # Track current bar price to avoid look-ahead bias in equity calc
+            self._last_prices[symbol] = bar.close
+
             # Check stop/target hits on open positions
             self._check_exits(symbol, bar)
 
@@ -153,8 +157,8 @@ class BacktestEngine:
                 except Exception:
                     logger.exception("backtest.decision_error", symbol=symbol)
 
-            # Record equity
-            equity = self._compute_equity(historical_bars)
+            # Record equity using only prices seen so far (no look-ahead)
+            equity = self._compute_equity()
             self._equity_curve.append({
                 "timestamp": bar.timestamp.isoformat(),
                 "equity": round(equity, 2),
@@ -269,7 +273,8 @@ class BacktestEngine:
             pnl = (pos.entry_price - fill_price) * pos.qty
 
         pnl -= self._config.commission_per_trade  # exit commission
-        self._cash += pos.qty * fill_price + pnl
+        # Add only exit proceeds minus commission; entry cost was already debited
+        self._cash += pos.qty * fill_price - self._config.commission_per_trade
 
         holding_mins = (ts - pos.entry_time).total_seconds() / 60
 
@@ -292,18 +297,18 @@ class BacktestEngine:
         for symbol in list(self._positions.keys()):
             bars = historical_bars.get(symbol, [])
             if bars:
+                last_bar = bars[-1]
+                self._last_prices[symbol] = last_bar.close
                 self._close_position(
-                    symbol, bars[-1].close, bars[-1].timestamp, "backtest_end"
+                    symbol, last_bar.close, last_bar.timestamp, "backtest_end"
                 )
 
-    def _compute_equity(self, historical_bars: dict[str, list[Bar]]) -> float:
-        """Compute total equity (cash + position market value)."""
+    def _compute_equity(self) -> float:
+        """Compute total equity using only prices seen so far (no look-ahead)."""
         equity = self._cash
         for symbol, pos in self._positions.items():
-            bars = historical_bars.get(symbol, [])
-            if bars:
-                last_price = bars[-1].close
-                equity += pos.qty * last_price
+            last_price = self._last_prices.get(symbol, pos.entry_price)
+            equity += pos.qty * last_price
         return equity
 
     def _compute_metrics(self) -> BacktestResult:

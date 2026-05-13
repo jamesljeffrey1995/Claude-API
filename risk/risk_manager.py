@@ -34,15 +34,22 @@ class CircuitBreaker:
         self.daily_pnl = 0.0
         self.api_errors = 0
         self._last_reset_date: str = ""
+        self._starting_equity: float = 0.0
 
     def reset_daily(self) -> None:
         today = datetime.utcnow().strftime("%Y-%m-%d")
         if today != self._last_reset_date:
             self.daily_trade_count = 0
             self.daily_pnl = 0.0
+            self._starting_equity = 0.0
             self._last_reset_date = today
             # Don't auto-reset circuit breaker trips — require manual ack
             logger.info("circuit_breaker.daily_reset")
+
+    def update_equity(self, equity: float) -> None:
+        """Record baseline equity for drawdown calculation (call once per day)."""
+        if self._starting_equity == 0.0 and equity > 0:
+            self._starting_equity = equity
 
     def record_trade_result(self, pnl: float) -> None:
         self.daily_pnl += pnl
@@ -68,6 +75,10 @@ class CircuitBreaker:
             self._trip(f"daily_trade_limit={self.daily_trade_count}")
         if self.api_errors >= s.api_error_threshold:
             self._trip(f"api_errors={self.api_errors}")
+        if self._starting_equity > 0 and self.daily_pnl < 0:
+            drawdown_pct = abs(self.daily_pnl) / self._starting_equity * 100
+            if drawdown_pct >= s.max_daily_drawdown_pct:
+                self._trip(f"daily_drawdown={drawdown_pct:.2f}%")
 
     def _trip(self, reason: str) -> None:
         if not self.is_tripped:
@@ -160,16 +171,6 @@ class RiskManager:
         if not pos_ok:
             reasons.append(f"open_positions {len(open_positions)} >= max {s.max_open_positions}")
 
-        # ── Portfolio exposure ───────────────────────────────
-        total_exposure = sum(p.qty * p.current_price for p in open_positions)
-        exposure_pct = (total_exposure / portfolio_equity * 100) if portfolio_equity > 0 else 0
-        exp_ok = exposure_pct < s.max_portfolio_exposure_pct
-        checks["portfolio_exposure"] = exp_ok
-        if not exp_ok:
-            reasons.append(
-                f"exposure {exposure_pct:.1f}% >= max {s.max_portfolio_exposure_pct}%"
-            )
-
         # ── Risk/reward ratio ────────────────────────────────
         rr_ok = signal.risk_reward >= 1.5
         checks["risk_reward"] = rr_ok
@@ -191,6 +192,18 @@ class RiskManager:
         checks["position_size"] = size_ok
         if not size_ok:
             reasons.append("calculated position size is 0")
+
+        # ── Portfolio exposure (includes proposed trade) ─────
+        existing_exposure = sum(p.qty * p.current_price for p in open_positions)
+        proposed_notional = position_qty * signal.entry
+        total_exposure = existing_exposure + proposed_notional
+        exposure_pct = (total_exposure / portfolio_equity * 100) if portfolio_equity > 0 else 0
+        exp_ok = exposure_pct < s.max_portfolio_exposure_pct
+        checks["portfolio_exposure"] = exp_ok
+        if not exp_ok:
+            reasons.append(
+                f"exposure {exposure_pct:.1f}% >= max {s.max_portfolio_exposure_pct}%"
+            )
 
         # ── Sector concentration ─────────────────────────────
         # TODO: integrate sector lookup

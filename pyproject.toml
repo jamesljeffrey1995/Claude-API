@@ -38,6 +38,10 @@ dev = [
 ib = ["ib_insync>=0.9"]
 crypto = ["python-binance>=1.0"]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agents*", "ai_engine*", "api*", "backtesting*", "brokers*", "config*", "core*", "db*", "execution*", "indicators*", "market_data*", "memory*", "monitoring*", "risk*", "strategies*"]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100

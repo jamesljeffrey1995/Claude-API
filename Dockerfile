@@ -2,9 +2,13 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# System deps
+# System deps (including TA-Lib C library required by the ta-lib Python package)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl gcc libpq-dev && \
+    curl gcc libpq-dev wget make && \
+    wget -q https://github.com/TA-Lib/ta-lib/releases/download/v0.4.0/ta-lib-0.4.0-src.tar.gz && \
+    tar -xzf ta-lib-0.4.0-src.tar.gz && \
+    cd ta-lib && ./configure --prefix=/usr && make && make install && \
+    cd .. && rm -rf ta-lib ta-lib-0.4.0-src.tar.gz && \
     rm -rf /var/lib/apt/lists/*
 
 # Python deps

@@ -121,7 +121,7 @@ class AlpacaBroker(BaseBroker):
     async def submit_order(self, order: OrderRequest) -> OrderResult:
         from alpaca.trading.requests import (
             LimitOrderRequest, MarketOrderRequest, StopLimitOrderRequest,
-            StopOrderRequest,
+            StopOrderRequest, TakeProfitRequest, StopLossRequest,
         )
         from alpaca.trading.enums import OrderSide, TimeInForce
 
@@ -138,12 +138,20 @@ class AlpacaBroker(BaseBroker):
                     time_in_force=tif,
                 )
             elif order.order_type == OrderType.LIMIT:
+                bracket_kwargs = {}
+                if order.take_profit_price is not None and order.stop_loss_price is not None:
+                    bracket_kwargs = {
+                        "order_class": "bracket",
+                        "take_profit": TakeProfitRequest(limit_price=order.take_profit_price),
+                        "stop_loss": StopLossRequest(stop_price=order.stop_loss_price),
+                    }
                 req = LimitOrderRequest(
                     symbol=order.symbol,
                     qty=order.qty,
                     side=side,
                     time_in_force=tif,
                     limit_price=order.limit_price,
+                    **bracket_kwargs,
                 )
             elif order.order_type == OrderType.STOP:
                 req = StopOrderRequest(

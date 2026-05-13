@@ -51,6 +51,7 @@ class MarketRegime(str, Enum):
     RANGING = "ranging"
     HIGH_VOLATILITY = "high_volatility"
     LOW_VOLATILITY = "low_volatility"
+    CRISIS = "crisis"
     UNKNOWN = "unknown"
 
 

@@ -182,7 +182,7 @@ class ExecutionEngine:
                     reasoning=signal.reasoning,
                     risk_approved=risk_result.approved,
                     risk_reasons=risk_result.reasons,
-                    executed=risk_result.approved,
+                    executed=False,
                     raw_ai_response=signal.metadata.get("raw_response", ""),
                 )
                 db.add(record)
@@ -192,7 +192,7 @@ class ExecutionEngine:
     async def _log_trade(
         self, signal: TradeSignal, result: OrderResult,
     ) -> None:
-        """Persist executed trade to DB."""
+        """Persist executed trade to DB and mark the signal log as executed."""
         try:
             async with get_db() as db:
                 record = TradeRecord(
@@ -211,5 +211,12 @@ class ExecutionEngine:
                     latency_ms=result.latency_ms,
                 )
                 db.add(record)
+                # Mark the corresponding signal log as executed
+                from sqlalchemy import update
+                await db.execute(
+                    update(SignalLog)
+                    .where(SignalLog.id == signal.id)
+                    .values(executed=True)
+                )
         except Exception:
             logger.exception("execution.log_trade_failed")

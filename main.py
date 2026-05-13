@@ -19,11 +19,13 @@ from brokers.base import create_broker
 from config import get_settings
 from core.event_bus import event_bus
 from core.logging import setup_logging
+from core.models import Timeframe
 from db.database import init_db
 from execution.engine import ExecutionEngine
 from indicators.engine import IndicatorEngine
 from market_data.engine import AlpacaWebSocketHandler, MarketDataEngine
 from memory.agent_memory import MemoryStore
+from monitoring.metrics import start_metrics_server
 from risk.risk_manager import RiskManager
 
 logger = structlog.get_logger(__name__)
@@ -67,8 +69,15 @@ class TradingOrchestrator:
             is_live=self._settings.is_live,
         )
 
+        # Metrics server
+        start_metrics_server(self._settings.prometheus_port)
+
         # Database
         await init_db()
+
+        # Event bus
+        await event_bus.connect()
+        await event_bus.start_listening()
 
         # Broker
         self._broker = create_broker(self._settings.broker)
@@ -137,28 +146,16 @@ class TradingOrchestrator:
         """Full pipeline for a single symbol."""
         # 1. Get market snapshot
         snapshot = self._market_data.get_snapshot(symbol)
-        if snapshot is None or len(snapshot.bars_1m) < 20:
+        bars_1m = snapshot.bars.get(Timeframe.M1, []) if snapshot else []
+        if snapshot is None or len(bars_1m) < 20:
             return  # Not enough data yet
 
         # 2. Compute indicators
-        indicators = self._indicator_engine.compute_all(snapshot.bars_1m)
+        indicators = self._indicator_engine.compute_all(bars_1m)
 
-        # 3. Get positions and memory context
+        # 3. Get positions and account state
         positions = await self._broker.get_positions()
         account = await self._broker.get_account()
-        memory_context = await self._memory.build_context_for_ai(symbol)
-
-        recent_bars = [
-            {
-                "time": b.timestamp.isoformat(),
-                "open": b.open,
-                "high": b.high,
-                "low": b.low,
-                "close": b.close,
-                "volume": b.volume,
-            }
-            for b in snapshot.bars_1m[-30:]
-        ]
 
         position_list = []
         for p in positions:
@@ -169,11 +166,9 @@ class TradingOrchestrator:
 
         # 4. AI decision
         signal = await self._ai_engine.analyse(
-            symbol=symbol,
-            indicators=vars(indicators),
-            recent_bars=recent_bars,
+            snapshot=snapshot,
+            indicators=indicators,
             positions=position_list,
-            memory_context=memory_context,
         )
 
         if signal is None or signal.action.value == "HOLD":
@@ -226,6 +221,7 @@ class TradingOrchestrator:
             await self._market_data.stop()
         if self._broker:
             await self._broker.disconnect()
+        await event_bus.close()
 
         logger.info("orchestrator.stopped")
 

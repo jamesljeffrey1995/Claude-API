@@ -7,9 +7,13 @@ No side effects, no state — easy to test and backtest.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    from core.models import Bar
 
 
 @dataclass(frozen=True)
@@ -116,6 +120,27 @@ def adx(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) -> 
     minus_di = 100 * ema(minus_dm, period) / atr_vals.replace(0, np.nan)
     dx = 100 * (plus_di - minus_di).abs() / (plus_di + minus_di).replace(0, np.nan)
     return ema(dx, period)
+
+
+class IndicatorEngine:
+    """Stateless wrapper that computes indicators from a list of Bar objects."""
+
+    def compute_all(self, bars: list[Bar]) -> IndicatorSet:
+        """Convert a list of Bar objects to a DataFrame and compute all indicators."""
+        if not bars:
+            return IndicatorSet(symbol="")
+        symbol = bars[0].symbol
+        df = pd.DataFrame([
+            {
+                "open": b.open,
+                "high": b.high,
+                "low": b.low,
+                "close": b.close,
+                "volume": b.volume,
+            }
+            for b in bars
+        ])
+        return compute_all(df, symbol)
 
 
 def compute_all(df: pd.DataFrame, symbol: str) -> IndicatorSet:

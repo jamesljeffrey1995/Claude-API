@@ -70,9 +70,14 @@ class Settings(BaseSettings):
     telegram_chat_id: str = ""
     discord_webhook_url: str = ""
 
+    # ── Broker selection ────────────────────────────────────────
+    broker: str = "alpaca"
+    watchlist: str = ""
+
     # ── Observability ────────────────────────────────────────
     log_level: str = "INFO"
     prometheus_port: int = 9090
+    admin_api_key: str = ""
 
     @field_validator("trading_mode", mode="after")
     @classmethod

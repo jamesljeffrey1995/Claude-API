@@ -110,18 +110,18 @@ class VWAPReclaimStrategy:
             return None
 
         # ── Check 3: RSI filter ──
-        rsi = indicators.rsi
+        rsi = indicators.rsi_14
         if rsi is None or rsi < cfg.rsi_floor or rsi > cfg.rsi_ceiling:
             return None
 
         # ── Check 4: EMA alignment ──
         ema9 = indicators.ema_9
-        ema20 = indicators.ema_20
+        ema20 = indicators.ema_21
         if ema9 is None or ema20 is None or ema9 <= ema20:
             return None
 
         # ── Check 5: ATR-based risk/reward ──
-        atr = indicators.atr
+        atr = indicators.atr_14
         if atr is None or atr <= 0:
             return None
 
@@ -177,7 +177,7 @@ class VWAPReclaimStrategy:
 
         reasoning.append(f"Relative volume {rel_vol:.1f}x (elevated)")
         reasoning.append(f"RSI {rsi:.0f} — room to run")
-        reasoning.append(f"EMA-9 > EMA-20 — short-term momentum positive")
+        reasoning.append(f"EMA-9 > EMA-21 — short-term momentum positive")
         reasoning.append(f"R:R {rr:.1f}:1")
 
         if regime in cfg.favorable_regimes:

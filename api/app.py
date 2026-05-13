@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import structlog
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -43,6 +43,12 @@ class KillSwitchRequest(BaseModel):
 
 class CircuitBreakerReset(BaseModel):
     confirm: bool = False
+
+
+async def require_admin(x_admin_key: str | None = Header(None)) -> None:
+    settings = get_settings()
+    if settings.admin_api_key and x_admin_key != settings.admin_api_key:
+        raise HTTPException(401, "Admin authentication required")
 
 
 # ---------------------------------------------------------------------------
@@ -175,7 +181,7 @@ async def get_trades(limit: int = 50):
         async with get_db() as db:
             stmt = (
                 select(TradeRecord)
-                .order_by(TradeRecord.created_at.desc())
+                .order_by(TradeRecord.opened_at.desc())
                 .limit(limit)
             )
             result = await db.execute(stmt)
@@ -194,7 +200,7 @@ async def get_trades(limit: int = 50):
                         "confidence": r.confidence,
                         "status": r.status,
                         "reasoning": r.reasoning,
-                        "created_at": r.created_at.isoformat() if r.created_at else None,
+                        "created_at": r.opened_at.isoformat() if r.opened_at else None,
                     }
                     for r in rows
                 ]
@@ -213,7 +219,7 @@ async def get_signals(limit: int = 50):
         async with get_db() as db:
             stmt = (
                 select(SignalLog)
-                .order_by(SignalLog.created_at.desc())
+                .order_by(SignalLog.timestamp.desc())
                 .limit(limit)
             )
             result = await db.execute(stmt)
@@ -232,7 +238,7 @@ async def get_signals(limit: int = 50):
                         "risk_reasons": r.risk_reasons,
                         "reasoning": r.reasoning,
                         "executed": r.executed,
-                        "created_at": r.created_at.isoformat() if r.created_at else None,
+                        "created_at": r.timestamp.isoformat() if r.timestamp else None,
                     }
                     for r in rows
                 ]
@@ -270,7 +276,7 @@ async def get_memory(memory_type: str | None = None, limit: int = 20):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/kill-switch")
-async def kill_switch(req: KillSwitchRequest):
+async def kill_switch(req: KillSwitchRequest, _: None = Depends(require_admin)):
     """
     Emergency kill switch — closes all positions and disables trading.
     Requires explicit confirmation.
@@ -282,7 +288,7 @@ async def kill_switch(req: KillSwitchRequest):
 
     # Trip circuit breaker
     if state.risk_manager:
-        state.risk_manager.circuit_breaker.trip("Kill switch activated: " + req.reason)
+        state.risk_manager.circuit_breaker._trip("Kill switch activated: " + req.reason)
 
     # Close all positions
     if state.broker:
@@ -305,7 +311,7 @@ async def kill_switch(req: KillSwitchRequest):
 
 
 @app.post("/api/circuit-breaker/reset")
-async def reset_circuit_breaker(req: CircuitBreakerReset):
+async def reset_circuit_breaker(req: CircuitBreakerReset, _: None = Depends(require_admin)):
     """Manually reset the circuit breaker after human review."""
     if not req.confirm:
         raise HTTPException(400, "Must set confirm=true")
@@ -338,12 +344,13 @@ async def event_stream(ws: WebSocket):
         event_bus.SYSTEM_HEALTH,
     ]
 
-    async def on_event(channel: str, data: dict) -> None:
-        queue.append({"channel": channel, "data": data})
+    def make_handler(channel: str):
+        async def handler(data: dict) -> None:
+            queue.append({"channel": channel, "data": data})
+        return handler
 
-    # Subscribe to all channels
     for ch in channels:
-        event_bus.subscribe_local(ch, lambda d, c=ch: on_event(c, d))
+        event_bus.subscribe(ch, make_handler(ch))
 
     try:
         while True:
