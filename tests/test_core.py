@@ -6,7 +6,7 @@ Run with: python -m pytest tests/ -v
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import pytest
@@ -29,7 +29,7 @@ def make_bars(prices: list[float], volume: float = 1000) -> list[Bar]:
         bars.append(Bar(
             symbol="TEST",
             timeframe=Timeframe.M1,
-            timestamp=datetime(2025, 1, 1, 9, 30 + i, tzinfo=timezone.utc),
+            timestamp=datetime(2025, 1, 1, 9, 30, tzinfo=timezone.utc) + timedelta(minutes=i),
             open=p,
             high=p * 1.005,
             low=p * 0.995,

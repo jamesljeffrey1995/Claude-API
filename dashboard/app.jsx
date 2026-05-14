@@ -139,17 +139,17 @@ function PositionsTable({ positions }) {
         </thead>
         <tbody>
           {positions.map((p, i) => {
-            const pnl = p.unrealized_pl ?? p.unrealized_pnl ?? 0;
-            const pnlPct = p.unrealized_plpc ?? p.unrealized_pnl_pct ?? 0;
+            const pnl = p.unrealised_pnl ?? 0;
+            const pnlPct = p.avg_entry && p.qty ? (pnl / (p.avg_entry * p.qty)) * 100 : null;
             return (
               <tr key={i} style={{ borderBottom: `1px solid ${T.border}` }}>
                 <td style={{ padding: "10px", fontWeight: 600, color: T.text }}>{p.symbol}</td>
-                <td><Badge color={p.side === "long" ? "green" : "red"}>{p.side?.toUpperCase()}</Badge></td>
+                <td><Badge color={p.side === "BUY" || p.side === "buy" ? "green" : "red"}>{p.side?.toUpperCase()}</Badge></td>
                 <td style={{ padding: "10px", color: T.text, fontFamily: "monospace" }}>{p.qty}</td>
-                <td style={{ padding: "10px", color: T.textDim, fontFamily: "monospace" }}>{fmtUsd(p.avg_entry_price ?? p.entry)}</td>
-                <td style={{ padding: "10px", color: T.text, fontFamily: "monospace" }}>{fmtUsd(p.current_price ?? p.current)}</td>
+                <td style={{ padding: "10px", color: T.textDim, fontFamily: "monospace" }}>{fmtUsd(p.avg_entry)}</td>
+                <td style={{ padding: "10px", color: T.text, fontFamily: "monospace" }}>{fmtUsd(p.current_price)}</td>
                 <td style={{ padding: "10px", fontWeight: 600, color: pnlColor(pnl), fontFamily: "monospace" }}>{fmtUsd(pnl)}</td>
-                <td style={{ padding: "10px", color: pnlColor(pnlPct), fontFamily: "monospace" }}>{fmtPct(pnlPct * 100)}</td>
+                <td style={{ padding: "10px", color: pnlColor(pnlPct), fontFamily: "monospace" }}>{fmtPct(pnlPct)}</td>
               </tr>
             );
           })}
@@ -321,9 +321,9 @@ export default function TradingDashboard() {
   const equity = account?.equity ?? account?.portfolio_value ?? 100000;
   const dailyPnl = status?.daily_pnl ?? 0;
   const openCount = positions?.length ?? 0;
-  const circuitOk = status?.circuit_breaker === "ok" || status?.circuit_breaker_status === "ok";
-  const mode = status?.mode ?? "paper";
-  const regime = status?.market_regime ?? "unknown";
+  const circuitOk = !status?.circuit_breaker_tripped;
+  const mode = status?.trading_mode ?? "paper";
+  const regime = "unknown";
 
   return (
     <div style={{
@@ -405,20 +405,29 @@ export default function TradingDashboard() {
           <EventLog events={events} />
         </Card>
         <Card title="Performance Summary" accent={T.blue}>
-          {perf?.length ? (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
-              <MetricBox label="Total Trades" value={perf.reduce((a, p) => a + (p.trades ?? 0), 0)} />
-              <MetricBox label="Win Rate" value={fmtPct(perf[perf.length - 1]?.win_rate ?? 0)} color={T.green} />
-              <MetricBox label="Max Drawdown" value={fmtPct(perf[perf.length - 1]?.max_drawdown ?? 0)} color={T.red} />
-              <MetricBox label="Sharpe" value={fmt(perf[perf.length - 1]?.sharpe ?? 0, 2)} />
-              <MetricBox label="Profit Factor" value={fmt(perf[perf.length - 1]?.profit_factor ?? 0, 2)} />
-              <MetricBox label="Expectancy" value={fmtUsd(perf[perf.length - 1]?.expectancy ?? 0)} />
-            </div>
-          ) : (
-            <div style={{ color: T.textMuted, fontSize: 13, padding: "20px 0", textAlign: "center" }}>
-              Performance data will appear after first trading session
-            </div>
-          )}
+          {(() => {
+            const perfData = Array.isArray(perf) && perf.length
+              ? perf[perf.length - 1]
+              : (perf && typeof perf === "object" && !Array.isArray(perf) ? perf : null);
+            const totalTrades = Array.isArray(perf)
+              ? perf.reduce((a, p) => a + (p.trades ?? 0), 0)
+              : (perfData?.total_trades ?? perfData?.trades ?? 0);
+            if (!perfData) return (
+              <div style={{ color: T.textMuted, fontSize: 13, padding: "20px 0", textAlign: "center" }}>
+                Performance data will appear after first trading session
+              </div>
+            );
+            return (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
+                <MetricBox label="Total Trades" value={totalTrades} />
+                <MetricBox label="Win Rate" value={fmtPct(perfData.win_rate ?? 0)} color={T.green} />
+                <MetricBox label="Max Drawdown" value={fmtPct(perfData.max_drawdown ?? 0)} color={T.red} />
+                <MetricBox label="Sharpe" value={fmt(perfData.sharpe ?? 0, 2)} />
+                <MetricBox label="Profit Factor" value={fmt(perfData.profit_factor ?? 0, 2)} />
+                <MetricBox label="Expectancy" value={fmtUsd(perfData.expectancy ?? 0)} />
+              </div>
+            );
+          })()}
         </Card>
       </div>
 

@@ -114,7 +114,6 @@ class AlpacaBroker(BaseBroker):
                 avg_entry=float(p.avg_entry_price),
                 current_price=float(p.current_price),
                 unrealised_pnl=float(p.unrealized_pl),
-                market_value=float(p.market_value),
             ))
         return positions
 

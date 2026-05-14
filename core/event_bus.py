@@ -93,6 +93,18 @@ class EventBus:
         if is_new_channel and self._pubsub is not None and self._listen_task is not None and not self._listen_task.done():
             asyncio.ensure_future(self._pubsub.subscribe(channel))
 
+    def unsubscribe(self, channel: str, handler: Handler) -> None:
+        if channel not in self._handlers:
+            return
+        try:
+            self._handlers[channel].remove(handler)
+        except ValueError:
+            pass
+        if not self._handlers[channel]:
+            del self._handlers[channel]
+            if self._pubsub is not None:
+                asyncio.ensure_future(self._pubsub.unsubscribe(channel))
+
     async def publish(self, channel: str, data: dict[str, Any]) -> None:
         if self._redis is None:
             raise RuntimeError("EventBus not connected")

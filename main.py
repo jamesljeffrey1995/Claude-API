@@ -88,6 +88,10 @@ class TradingOrchestrator:
         watchlist = self._settings.watchlist.split(",") if self._settings.watchlist else ["AAPL", "MSFT", "TSLA", "SPY", "QQQ"]
         await self._market_data.start(watchlist)
 
+        # WebSocket feed (background task — populates live quotes/bars)
+        self._ws_handler = AlpacaWebSocketHandler(self._market_data)
+        asyncio.create_task(self._ws_handler.connect(watchlist))
+
         # AI engine
         self._ai_engine = AIDecisionEngine()
 
@@ -220,6 +224,8 @@ class TradingOrchestrator:
         self._running = False
         logger.info("orchestrator.stopping")
 
+        if self._ws_handler:
+            await self._ws_handler.disconnect()
         if self._market_data:
             await self._market_data.stop()
         if self._broker:

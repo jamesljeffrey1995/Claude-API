@@ -126,6 +126,7 @@ class RiskManager:
 
         # ── Circuit breaker ──────────────────────────────────
         self.circuit_breaker.reset_daily()
+        self.circuit_breaker.update_equity(portfolio_equity)
         if self.circuit_breaker.is_tripped:
             return RiskCheckResult(
                 approved=False,

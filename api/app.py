@@ -5,6 +5,7 @@ REST API + WebSocket for dashboard, system control, and monitoring.
 """
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
@@ -93,8 +94,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Lock down in production
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -353,8 +354,9 @@ async def event_stream(ws: WebSocket):
             })
         return handler
 
-    for ch in channels:
-        event_bus.subscribe(ch, make_handler(ch))
+    handlers = {ch: make_handler(ch) for ch in channels}
+    for ch, h in handlers.items():
+        event_bus.subscribe(ch, h)
 
     try:
         while True:
@@ -367,6 +369,6 @@ async def event_stream(ws: WebSocket):
         logger.info("ws.client_disconnected")
     except Exception:
         logger.exception("ws.error")
-
-
-import asyncio  # noqa: E402 (needed for ws loop)
+    finally:
+        for ch, h in handlers.items():
+            event_bus.unsubscribe(ch, h)
